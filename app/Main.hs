@@ -2,6 +2,7 @@
 
 {-# HLINT ignore "Use second" #-}
 {-# HLINT ignore "Use first" #-}
+{-# LANGUAGE InstanceSigs #-}
 
 -- |
 -- Module: Main
@@ -13,7 +14,17 @@
 module Main where
 
 data List a = Empty | Cons a (List a)
-  deriving (Eq, Show)
+
+instance (Show a) => Show (List a) where
+  show :: Show a => List a -> String
+  show = toString
+
+instance (Eq a) => Eq (List a) where
+  (==) :: Eq a => List a -> List a -> Bool
+  Empty == Empty = True
+  Empty == _ = False
+  _ == Empty = False
+  (h1 `Cons` t1) == (h2 `Cons` t2) = h1 == h2 && t1 == t2
 
 fromBuiltin :: [a] -> List a
 fromBuiltin = foldr Cons Empty
@@ -85,19 +96,36 @@ iloc idx (h `Cons` t)
   | idx == 0 = Just h
   | otherwise = iloc (idx - 1) t
 
+appendList :: List a -> List a -> List a
+appendList Empty l2 = l2
+appendList l1 Empty = l1
+appendList (h `Cons` t) second = h `Cons` appendList t second
+
+removeDups :: (Eq a) => List a -> List a
+removeDups Empty = Empty
+removeDups lst@(_ `Cons` Empty) = lst
+removeDups lst = helper lst Nothing
+  where
+    helper :: (Eq a) => List a -> Maybe a -> List a
+    helper Empty _ = Empty
+    helper (h `Cons` t) buffer = case buffer of
+      Nothing -> h `Cons` helper t (Just h)
+      Just b ->
+        if b == h
+          then helper t (Just b)
+          else h `Cons` helper t (Just h)
+
 l :: List Integer
 l = fromBuiltin [2 ^ n | n <- [1 .. 10] :: [Integer]]
 
-lStr :: String
-lStr = toString l
 
 main :: IO ()
 main = do
   print l
-  print $ toString l
+  print $ l
   print $ foldLeft (+) 0 l
   print $ foldRight (+) 0 l
-  print $ toString $ fst $ partitionByPredicate (> 10) l
-  print $ toString $ snd $ partitionByPredicate (> 10) l
-  print $ toString $ reverseList l
-  print $ toString $ intersperseSep 42 l
+  print $ fst $ partitionByPredicate (> 10) l
+  print $ snd $ partitionByPredicate (> 10) l
+  print $ reverseList l
+  print $ intersperseSep 42 l
